@@ -3,23 +3,25 @@ const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(t
 const L=(n,u)=>({n,u:'https://'+u});
 const all=[L('Google','google.com'),L('Asana','app.asana.com'),L('Office','office.com'),L('Zoom','zoom.us'),L('Square','squareup.com'),L('Deputy','deputy.com'),L('Salesforce','salesforce.com'),L('Mailchimp','mailchimp.com'),L('Dropbox','dropbox.com'),L('Slack','slack.com'),L('GitHub','github.com')];
 const pick=(...i)=>i.map(x=>({...all[x]}));
-let S={engine:0,clocks:[['Serbia','Europe/Belgrade'],['China','Asia/Shanghai'],['Slovenia','Europe/Ljubljana'],['Norway','Europe/Oslo']],
+let S={engine:0,clocks:[['Serbia','Europe/Belgrade','rs'],['China','Asia/Shanghai','cn'],['Slovenia','Europe/Ljubljana','si'],['Norway','Europe/Oslo','no']],
 cats:[{name:'Recently Used',links:all},{name:'Personal',links:pick(4,7,8,10)},{name:'HR',links:pick(5,9)},{name:'Work',links:pick(1,2,3,6)}]};
 try{S=JSON.parse(localStorage.getItem('newtab-v1'))||S}catch(e){}
 let tab=0,editing=false,armed=false,onSave;
 const save=()=>{try{localStorage.setItem('newtab-v1',JSON.stringify(S))}catch(e){}};
 const commit=()=>{save();draw()};
 function ask(title,fields,done){$('dt').textContent=title;$('fields').replaceChildren(...fields.map(([label,name,value,options])=>{
-  const input=options?el('select',{},...options.map(o=>el('option',{textContent:o}))):el('input');
-  Object.assign(input,{name,required:true});if(value)input.value=value;return el('label',{},label,input)}));
+  const input=options?el('select',{},...options.map(o=>Array.isArray(o)?el('option',{value:o[0],textContent:o[1]}):el('option',{textContent:o}))):el('input');
+  Object.assign(input,{name,required:name!=='c'});if(value)input.value=value;return el('label',{},label,input)}));
   onSave=done;$('dlg').showModal()}
 $('cancel').onclick=()=>$('dlg').close();
 $('f').onsubmit=e=>{e.preventDefault();if(onSave(Object.fromEntries(new FormData(e.target)))!==false){$('dlg').close();commit()}};
 const del=(label,fn)=>el('button',{className:'del',textContent:'×',ariaLabel:'Remove '+label,onclick:()=>{fn();commit()}});
 
+const regions=new Intl.DisplayNames(['en'],{type:'region'});
+const flagOptions=()=>[['','No flag'],...Object.keys(FLAGS).map(c=>[c,regions.of(c.toUpperCase())]).sort((a,b)=>a[1].localeCompare(b[1]))];
 const clockForm=i=>{const c=S.clocks[i]||['',Intl.DateTimeFormat().resolvedOptions().timeZone];
   const zones=[...new Set([c[1],'UTC','Asia/Kolkata',...Intl.supportedValuesOf('timeZone')])];
-  ask(i<S.clocks.length?'Edit clock':'Add clock',[['Name','n',c[0]],['Time zone','z',c[1],zones]],v=>{S.clocks[i]=[v.n,v.z]})};
+  ask(i<S.clocks.length?'Edit clock':'Add clock',[['Name','n',c[0]],['Time zone','z',c[1],zones],['Flag','c',c[2]||'',flagOptions()]],v=>{S.clocks[i]=[v.n,v.z,v.c]})};
 function times(){const d=new Date();document.querySelectorAll('[data-z]').forEach(c=>{const z=c.dataset.z;
   c.querySelector('b').textContent=d.toLocaleTimeString('en-GB',{timeZone:z,hour:'2-digit',minute:'2-digit'});
   c.querySelector('small').textContent=new Intl.DateTimeFormat('en-US',{timeZone:z,timeZoneName:'longOffset'}).formatToParts(d).find(p=>p.type==='timeZoneName').value})}
@@ -37,7 +39,7 @@ function draw(){
   $('greet').textContent=S.name?'Welcome back, '+S.name:editing?'Welcome back (add your name)':'Welcome back';
   $('greet').disabled=!editing;
   $('edit').textContent=editing?'Done':'Edit page';
-  $('clocks').replaceChildren(...S.clocks.map(([n,z],i)=>{const card=el('button',{className:'card clock',disabled:!editing},el('div',{textContent:n}),el('b'),el('small'));card.dataset.z=z;card.style.width='100%';card.onclick=()=>clockForm(i);
+  $('clocks').replaceChildren(...S.clocks.map(([n,z,f],i)=>{const card=el('button',{className:'card clock',disabled:!editing},el('div',{},el('span',{textContent:n}),...(FLAGS[f]?[el('img',{className:'flag',alt:'',src:'data:image/png;base64,'+FLAGS[f]})]:[])),el('b'),el('small'));card.dataset.z=z;card.style.width='100%';card.onclick=()=>clockForm(i);
     return el('div',{className:'it'},card,...(editing?[del(n,()=>S.clocks.splice(i,1))]:[]))}),
     ...(editing?[el('button',{className:'tile',textContent:'＋ Clock',onclick:()=>clockForm(S.clocks.length)})]:[]));times();
   tab=Math.min(tab,S.cats.length-1);
@@ -71,8 +73,8 @@ function mark(i){const [name,url]=E[i];
     img.src='icons/'+name.toLowerCase()+'.png';return img}
   const b=el('span',{className:'eng',textContent:name[0],ariaHidden:'true'});b.style.background=tint[i].startsWith('#')?tint[i]:'var(--'+tint[i]+')';return b}
 const menu=$('menu'),toggle=open=>{menu.hidden=!open;$('engine').ariaExpanded=String(open)};
-function engines(){const n=E[S.engine][0];$('engine').replaceChildren(mark(S.engine),n,' ▾');$('q').placeholder=(S.engine===0||S.engine===4?'Search ':'Ask ')+n;
-  menu.replaceChildren(...E.map(([name],i)=>{const b=el('button',{type:'button',role:'option',onclick:()=>{S.engine=i;save();engines();toggle(false);$('q').focus()}},mark(i),name);b.setAttribute('aria-selected',i===S.engine);return b}))}
+function engines(){const n=E[S.engine][0];$('engine').replaceChildren(mark(S.engine),' ▾');$('engine').ariaLabel='Search with '+n;$('engine').title=n;$('q').placeholder=(S.engine===0||S.engine===4?'Search ':'Ask ')+n;
+  menu.replaceChildren(...E.map(([name],i)=>{const b=el('button',{type:'button',role:'option',title:name,ariaLabel:name,onclick:()=>{S.engine=i;save();engines();toggle(false);$('q').focus()}},mark(i));b.setAttribute('aria-selected',i===S.engine);return b}))}
 $('engine').onclick=()=>{toggle(menu.hidden);if(!menu.hidden)menu.children[S.engine].focus()};
 menu.onkeydown=e=>{const i=[...menu.children].indexOf(document.activeElement),step={ArrowDown:1,ArrowUp:-1}[e.key];
   if(step){e.preventDefault();menu.children[(i+step+E.length)%E.length].focus()}if(e.key==='Escape'){toggle(false);$('engine').focus()}};
