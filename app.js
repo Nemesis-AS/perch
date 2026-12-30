@@ -1,90 +1,584 @@
-const $=id=>document.getElementById(id), ext=!!globalThis.chrome?.runtime?.id;
-const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
-const L=(n,u)=>({n,u:'https://'+u});
-const all=[L('Google','google.com'),L('Asana','app.asana.com'),L('Office','office.com'),L('Zoom','zoom.us'),L('Square','squareup.com'),L('Deputy','deputy.com'),L('Salesforce','salesforce.com'),L('Mailchimp','mailchimp.com'),L('Dropbox','dropbox.com'),L('Slack','slack.com'),L('GitHub','github.com')];
-const pick=(...i)=>i.map(x=>({...all[x]}));
-let S={engine:0,clocks:[['Serbia','Europe/Belgrade','rs'],['China','Asia/Shanghai','cn'],['Slovenia','Europe/Ljubljana','si'],['Norway','Europe/Oslo','no']],
-cats:[{name:'Recently Used',links:all},{name:'Personal',links:pick(4,7,8,10)},{name:'HR',links:pick(5,9)},{name:'Work',links:pick(1,2,3,6)}]};
-try{S=JSON.parse(localStorage.getItem('newtab-v1'))||S}catch(e){}
-let tab=0,editing=false,armed=false,onSave;
-const save=()=>{try{localStorage.setItem('newtab-v1',JSON.stringify(S))}catch(e){}};
-const commit=()=>{save();draw()};
-function ask(title,fields,done){$('dt').textContent=title;$('fields').replaceChildren(...fields.map(([label,name,value,options])=>{
-  const input=options?el('select',{},...options.map(o=>Array.isArray(o)?el('option',{value:o[0],textContent:o[1]}):el('option',{textContent:o}))):el('input');
-  Object.assign(input,{name,required:name!=='c'});if(value)input.value=value;return el('label',{},label,input)}));
-  onSave=done;$('dlg').showModal()}
-$('cancel').onclick=()=>$('dlg').close();
-$('f').onsubmit=e=>{e.preventDefault();if(onSave(Object.fromEntries(new FormData(e.target)))!==false){$('dlg').close();commit()}};
-const del=(label,fn)=>el('button',{className:'del',textContent:'×',ariaLabel:'Remove '+label,onclick:()=>{fn();commit()}});
+const byId = (id) => document.getElementById(id);
+const isExtension = !!globalThis.chrome?.runtime?.id;
+const createElement = (tag, props = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), props);
+  element.append(...children);
+  return element;
+};
 
-const regions=new Intl.DisplayNames(['en'],{type:'region'});
-const flagOptions=()=>[['','No flag'],...Object.keys(FLAGS).map(c=>[c,regions.of(c.toUpperCase())]).sort((a,b)=>a[1].localeCompare(b[1]))];
-const clockForm=i=>{const c=S.clocks[i]||['',Intl.DateTimeFormat().resolvedOptions().timeZone];
-  const zones=[...new Set([c[1],'UTC','Asia/Kolkata',...Intl.supportedValuesOf('timeZone')])];
-  ask(i<S.clocks.length?'Edit clock':'Add clock',[['Name','n',c[0]],['Time zone','z',c[1],zones],['Flag','c',c[2]||'',flagOptions()]],v=>{S.clocks[i]=[v.n,v.z,v.c]})};
-function times(){const d=new Date();document.querySelectorAll('[data-z]').forEach(c=>{const z=c.dataset.z;
-  c.querySelector('b').textContent=d.toLocaleTimeString('en-GB',{timeZone:z,hour:'2-digit',minute:'2-digit'});
-  c.querySelector('small').textContent=new Intl.DateTimeFormat('en-US',{timeZone:z,timeZoneName:'longOffset'}).formatToParts(d).find(p=>p.type==='timeZoneName').value})}
+// Default data (links are { n: name, u: url })
+const makeLink = (name, host) => ({ n: name, u: 'https://' + host });
+const DEFAULT_LINKS = [
+  makeLink('Google', 'google.com'),
+  makeLink('Asana', 'app.asana.com'),
+  makeLink('Office', 'office.com'),
+  makeLink('Zoom', 'zoom.us'),
+  makeLink('Square', 'squareup.com'),
+  makeLink('Deputy', 'deputy.com'),
+  makeLink('Salesforce', 'salesforce.com'),
+  makeLink('Mailchimp', 'mailchimp.com'),
+  makeLink('Dropbox', 'dropbox.com'),
+  makeLink('Slack', 'slack.com'),
+  makeLink('GitHub', 'github.com'),
+];
+const pickLinks = (...indices) => indices.map((index) => ({ ...DEFAULT_LINKS[index] }));
 
-function icon(l){const i=el('i',{textContent:(l.n[0]||'?').toUpperCase()});i.style.setProperty('--c','var(--'+['blue','pink','mauve','peach','green'][l.n.length%5]+')');
-  if(ext){i.textContent='';i.style.setProperty('--c','var(--s0)');i.append(el('img',{alt:'',src:chrome.runtime.getURL('/_favicon/')+'?pageUrl='+encodeURIComponent(l.u)+'&size=64'}))}return i}
-const linkForm=i=>{const links=S.cats[tab].links,l=links[i]||{n:'',u:''};
-  ask(i<links.length?'Edit link':'Add link',[['Name','n',l.n],['Address','u',l.u]],v=>{
-    let u;try{u=new URL(/^[a-z]+:\/\//i.test(v.u)?v.u:'https://'+v.u)}catch(e){}
-    if(!u||!/^https?:$/.test(u.protocol)){alertField();return false}links[i]={n:v.n,u:u.href}})};
-const alertField=()=>{$('dt').textContent='Enter a web address, like github.com'};
+// Saved state
+let state = {
+  engine: 0,
+  clocks: [
+    ['Serbia', 'Europe/Belgrade', 'rs'],
+    ['China', 'Asia/Shanghai', 'cn'],
+    ['Slovenia', 'Europe/Ljubljana', 'si'],
+    ['Norway', 'Europe/Oslo', 'no'],
+  ],
+  cats: [
+    {
+      name: 'Recently Used',
+      links: DEFAULT_LINKS,
+    },
+    {
+      name: 'Personal',
+      links: pickLinks(4, 7, 8, 10),
+    },
+    {
+      name: 'HR',
+      links: pickLinks(5, 9),
+    },
+    {
+      name: 'Work',
+      links: pickLinks(1, 2, 3, 6),
+    },
+  ],
+};
+try {
+  state = JSON.parse(localStorage.getItem('newtab-v1')) || state;
+} catch {}
+let activeTab = 0,
+  editing = false,
+  confirmingDelete = false,
+  onDialogSave;
+const save = () => {
+  try {
+    localStorage.setItem('newtab-v1', JSON.stringify(state));
+  } catch {}
+};
+const commit = () => {
+  save();
+  render();
+};
 
-function move(from,to){const k=S.cats[tab].links;k.splice(to,0,...k.splice(from,1));commit()}
-function draw(){
-  $('greet').textContent=S.name?'Welcome back, '+S.name:editing?'Welcome back (add your name)':'Welcome back';
-  $('greet').disabled=!editing;
-  $('edit').textContent=editing?'Done':'Edit page';
-  $('clocks').replaceChildren(...S.clocks.map(([n,z,f],i)=>{const card=el('button',{className:'card clock',disabled:!editing},el('div',{},el('span',{textContent:n}),...(FLAGS[f]?[el('img',{className:'flag',alt:'',src:'data:image/png;base64,'+FLAGS[f]})]:[])),el('b'),el('small'));card.dataset.z=z;card.style.width='100%';card.onclick=()=>clockForm(i);
-    return el('div',{className:'it'},card,...(editing?[del(n,()=>S.clocks.splice(i,1))]:[]))}),
-    ...(editing?[el('button',{className:'tile',textContent:'＋ Clock',onclick:()=>clockForm(S.clocks.length)})]:[]));times();
-  tab=Math.min(tab,S.cats.length-1);
-  $('tabs').replaceChildren(...S.cats.map((c,i)=>el('button',{textContent:c.name,ariaPressed:String(i===tab),onclick:()=>{tab=i;armed=false;draw()}})),
-    ...(editing?[el('button',{textContent:'＋ Category',onclick:()=>ask('Add category',[['Name','n','']],v=>{S.cats.push({name:v.n,links:[]});tab=S.cats.length-1})})]:[]));
-  const c=S.cats[tab];
-  $('cat').hidden=!editing||!c;
-  if(c)$('cat').replaceChildren(
-    el('button',{textContent:'Rename',onclick:()=>ask('Rename category',[['Name','n',c.name]],v=>{c.name=v.n})}),
-    el('button',{textContent:'Move left',disabled:!tab,onclick:()=>{S.cats.splice(tab-1,0,...S.cats.splice(tab,1));tab--;commit()}}),
-    el('button',{textContent:armed?'Click again to delete':'Delete category',onclick:()=>{if(!armed){armed=true;return draw()}armed=false;S.cats.splice(tab,1);tab=0;commit()}}));
-  $('apps').replaceChildren(...(c?c.links:[]).map((l,i)=>{const a=el('a',{href:l.u,rel:'noopener',target:ext?'_self':'_blank'},icon(l),el('span',{textContent:l.n}));
-    if(editing)a.onclick=e=>{e.preventDefault();linkForm(i)};
-    const it=el('div',{className:'it'},a,...(editing?[del(l.n,()=>c.links.splice(i,1))]:[]));
-    if(editing){a.draggable=false;a.querySelectorAll('img').forEach(x=>x.draggable=false);it.draggable=true;it.style.cursor='grab';
-      it.ondragstart=e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/x-link',i);it.style.opacity=.4};
-      it.ondragend=()=>{it.style.opacity=1};
-      it.ondragover=e=>{if(e.dataTransfer.types.includes('text/x-link'))e.preventDefault()};
-      it.ondrop=e=>{const from=e.dataTransfer.getData('text/x-link');if(from==='')return;e.preventDefault();move(+from,i)};
-      a.onkeydown=e=>{const to=i+({ArrowLeft:-1,ArrowRight:1}[e.key]||0);if(to!==i&&to>=0&&to<c.links.length){e.preventDefault();move(i,to);$('apps').children[to].querySelector('a').focus()}}}
-    return it}),
-    ...(editing&&c?[el('button',{className:'tile',textContent:'＋ Link',onclick:()=>linkForm(c.links.length)})]:[]))}
-$('edit').onclick=()=>{editing=!editing;armed=false;draw()};
-$('addBtn').onclick=()=>{if(!S.cats.length)S.cats.push({name:'Links',links:[]});editing=true;draw();linkForm(S.cats[tab].links.length)};
+// Dialog
+function openDialog(title, fields, done) {
+  byId('dt').textContent = title;
+  byId('fields').replaceChildren(
+    ...fields.map((field) => {
+      if (field instanceof HTMLElement) return field;
+      const [label, name, value] = field;
+      const input = createElement('input', { name, value, required: true });
+      return createElement('label', {}, label, input);
+    }),
+  );
+  onDialogSave = done;
+  byId('dlg').showModal();
+}
+byId('cancel').onclick = () => byId('dlg').close();
+byId('f').onsubmit = (e) => {
+  e.preventDefault();
+  if (onDialogSave(Object.fromEntries(new FormData(e.target))) !== false) {
+    byId('dlg').close();
+    commit();
+  }
+};
+const removeButton = (label, fn) =>
+  createElement('button', {
+    className: 'del',
+    ariaLabel: 'Remove ' + label,
+    onclick: () => {
+      fn();
+      commit();
+    },
+  });
 
-const E=[['Google','https://www.google.com/search?q='],['ChatGPT','https://chatgpt.com/?q='],['Claude','https://claude.ai/new'],['Gemini','https://gemini.google.com/app'],['DuckDuckGo','https://duckduckgo.com/?q=']];
-const tint=['blue','green','peach','mauve','#f38ba8'];
-function mark(i){const [name,url]=E[i];
-  if(ext){const img=el('img',{className:'eng',alt:''});
-    img.onerror=()=>{img.onerror=null;img.src=chrome.runtime.getURL('/_favicon/')+'?pageUrl='+encodeURIComponent(new URL(url).origin+'/')+'&size=32'};
-    img.src='icons/'+name.toLowerCase()+'.png';return img}
-  const b=el('span',{className:'eng',textContent:name[0],ariaHidden:'true'});b.style.background=tint[i].startsWith('#')?tint[i]:'var(--'+tint[i]+')';return b}
-const menu=$('menu'),toggle=open=>{menu.hidden=!open;$('engine').ariaExpanded=String(open)};
-function engines(){const n=E[S.engine][0];$('engine').replaceChildren(mark(S.engine),' ▾');$('engine').ariaLabel='Search with '+n;$('engine').title=n;$('q').placeholder=(S.engine===0||S.engine===4?'Search ':'Ask ')+n;
-  menu.replaceChildren(...E.map(([name],i)=>{const b=el('button',{type:'button',role:'option',title:name,ariaLabel:name,onclick:()=>{S.engine=i;save();engines();toggle(false);$('q').focus()}},mark(i));b.setAttribute('aria-selected',i===S.engine);return b}))}
-$('engine').onclick=()=>{toggle(menu.hidden);if(!menu.hidden)menu.children[S.engine].focus()};
-menu.onkeydown=e=>{const i=[...menu.children].indexOf(document.activeElement),step={ArrowDown:1,ArrowUp:-1}[e.key];
-  if(step){e.preventDefault();menu.children[(i+step+E.length)%E.length].focus()}if(e.key==='Escape'){toggle(false);$('engine').focus()}};
-document.addEventListener('click',e=>{if(!e.target.closest('.dd'))toggle(false)});
-$('q').oninput=()=>{$('go').disabled=!$('q').value.trim()};
-$('search').onsubmit=async e=>{e.preventDefault();const text=$('q').value.trim();if(!text)return;
-  const [name,url]=E[S.engine],fill=name==='Claude'||name==='Gemini';
-  let target=fill?url:url+encodeURIComponent(text);
-  if(!ext){if(fill){navigator.clipboard?.writeText(text).catch(()=>{});if(name==='Claude')target+='?q='+encodeURIComponent(text)}window.open(target,'_blank','noopener');return}
-  if(fill){await navigator.clipboard.writeText(text).catch(()=>{});await chrome.storage.local.set({pending:{host:new URL(url).host,text,at:Date.now()}})}
-  location.href=target};
-engines();draw();setInterval(times,1000);
-$('greet').onclick=()=>{ask('Your name',[['Name (leave empty to hide)','n',S.name||'']],v=>{S.name=v.n.trim()});$('fields').querySelector('input').required=false};
+// Clocks
+const regions = new Intl.DisplayNames(['en'], {
+  type: 'region',
+});
+function editClock(i) {
+  const current = state.clocks[i];
+  const title = createElement('input', { name: 'n', required: true, value: current?.[0] || '' });
+  const picker = createClockPicker(current, title);
+  openDialog(
+    current ? 'Edit clock' : 'Add clock',
+    [picker.element, createElement('label', {}, 'Title', title)],
+    ({ n }) => {
+      const { zone, code } = picker.selection;
+      state.clocks[i] = [n.trim(), zone, code];
+    },
+  );
+  if (!current) picker.open();
+}
+function updateClocks() {
+  const now = new Date();
+  document.querySelectorAll('[data-z]').forEach((card) => {
+    const timeZone = card.dataset.z;
+    card.querySelector('b').textContent = now.toLocaleTimeString('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    card.querySelector('small').textContent = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'longOffset',
+    })
+      .formatToParts(now)
+      .find((part) => part.type === 'timeZoneName').value;
+  });
+}
+
+// Links and categories
+function linkIcon(link) {
+  const element = createElement('i', {
+    textContent: (link.n[0] || '?').toUpperCase(),
+  });
+  element.style.setProperty(
+    '--c',
+    'var(--' + ['blue', 'pink', 'mauve', 'peach', 'green'][link.n.length % 5] + ')',
+  );
+  if (isExtension) {
+    element.textContent = '';
+    element.style.setProperty('--c', 'var(--s0)');
+    element.append(
+      createElement('img', {
+        alt: '',
+        src:
+          chrome.runtime.getURL('/_favicon/') +
+          '?pageUrl=' +
+          encodeURIComponent(link.u) +
+          '&size=64',
+      }),
+    );
+  }
+  return element;
+}
+function parseWebAddress(address) {
+  try {
+    const url = new URL(/^[a-z]+:\/\//i.test(address) ? address : 'https://' + address);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function editLink(index) {
+  const links = state.cats[activeTab].links;
+  const link = links[index] || { n: '', u: '' };
+  openDialog(
+    index < links.length ? 'Edit link' : 'Add link',
+    [
+      ['Name', 'n', link.n],
+      ['Address', 'u', link.u],
+    ],
+    ({ n, u }) => {
+      const address = parseWebAddress(u);
+      if (!address) {
+        showAddressError();
+        return false;
+      }
+      links[index] = { n, u: address };
+    },
+  );
+}
+
+const showAddressError = () => {
+  byId('dt').textContent = 'Enter a web address, like github.com';
+};
+function moveLink(from, to) {
+  const links = state.cats[activeTab].links;
+  links.splice(to, 0, ...links.splice(from, 1));
+  commit();
+}
+function render() {
+  byId('background').hidden = !editing;
+  updateGreeting();
+  byId('greet').disabled = !editing;
+  byId('edit').textContent = editing ? 'Done' : 'Edit page';
+  renderClocks();
+  renderTabs();
+  const category = state.cats[activeTab];
+  renderCategoryActions(category);
+  renderLinks(category);
+}
+
+function renderClocks() {
+  byId('clocks').replaceChildren(
+    ...state.clocks.map(([n, z, f], i) => {
+      const card = createElement(
+        'button',
+        {
+          className: 'card clock',
+          disabled: !editing,
+        },
+        createElement(
+          'div',
+          {},
+          createElement('span', {
+            textContent: n,
+          }),
+          ...(FLAGS[f]
+            ? [
+                createElement('img', {
+                  className: 'flag',
+                  alt: '',
+                  src: 'data:image/png;base64,' + FLAGS[f],
+                }),
+              ]
+            : []),
+        ),
+        createElement('b'),
+        createElement('small'),
+      );
+      card.dataset.z = z;
+      card.style.width = '100%';
+      card.onclick = () => editClock(i);
+      return createElement(
+        'div',
+        {
+          className: 'it',
+        },
+        card,
+        ...(editing ? [removeButton(n, () => state.clocks.splice(i, 1))] : []),
+      );
+    }),
+    ...(editing
+      ? [
+          createElement('button', {
+            className: 'tile',
+            textContent: '＋ Clock',
+            onclick: () => editClock(state.clocks.length),
+          }),
+        ]
+      : []),
+  );
+  updateClocks();
+}
+
+function renderTabs() {
+  activeTab = Math.min(activeTab, state.cats.length - 1);
+  byId('tabs').replaceChildren(
+    ...state.cats.map((c, i) =>
+      createElement('button', {
+        textContent: c.name,
+        ariaPressed: String(i === activeTab),
+        onclick: () => {
+          activeTab = i;
+          confirmingDelete = false;
+          render();
+        },
+      }),
+    ),
+    ...(editing
+      ? [
+          createElement('button', {
+            textContent: '＋ Category',
+            onclick: () =>
+              openDialog('Add category', [['Name', 'n', '']], (v) => {
+                state.cats.push({
+                  name: v.n,
+                  links: [],
+                });
+                activeTab = state.cats.length - 1;
+              }),
+          }),
+        ]
+      : []),
+  );
+}
+
+function renderCategoryActions(category) {
+  byId('cat').hidden = !editing || !category;
+  if (category)
+    byId('cat').replaceChildren(
+      createElement('button', {
+        textContent: 'Rename',
+        onclick: () =>
+          openDialog('Rename category', [['Name', 'n', category.name]], (v) => {
+            category.name = v.n;
+          }),
+      }),
+      createElement('button', {
+        textContent: 'Move left',
+        disabled: !activeTab,
+        onclick: () => {
+          state.cats.splice(activeTab - 1, 0, ...state.cats.splice(activeTab, 1));
+          activeTab--;
+          commit();
+        },
+      }),
+      createElement('button', {
+        className: 'danger',
+        textContent: confirmingDelete ? 'Click again to delete' : 'Delete category',
+        onclick: () => {
+          if (!confirmingDelete) {
+            confirmingDelete = true;
+            return render();
+          }
+          confirmingDelete = false;
+          state.cats.splice(activeTab, 1);
+          activeTab = 0;
+          commit();
+        },
+      }),
+    );
+}
+
+function renderLinks(category) {
+  byId('apps').replaceChildren(
+    ...(category?.links ?? []).map((link, i) => {
+      const anchor = createElement(
+        'a',
+        {
+          href: link.u,
+          rel: 'noopener',
+          target: isExtension ? '_self' : '_blank',
+        },
+        linkIcon(link),
+        createElement('span', {
+          textContent: link.n,
+        }),
+      );
+      if (editing)
+        anchor.onclick = (e) => {
+          e.preventDefault();
+          editLink(i);
+        };
+      const tile = createElement(
+        'div',
+        {
+          className: 'it',
+        },
+        anchor,
+        ...(editing ? [removeButton(link.n, () => category.links.splice(i, 1))] : []),
+      );
+      if (editing) {
+        anchor.draggable = false;
+        anchor.querySelectorAll('img').forEach((x) => (x.draggable = false));
+        tile.draggable = true;
+        tile.style.cursor = 'grab';
+        tile.ondragstart = (e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/x-link', i);
+          tile.style.opacity = 0.4;
+        };
+        tile.ondragend = () => {
+          tile.style.opacity = 1;
+        };
+        tile.ondragover = (e) => {
+          if (e.dataTransfer.types.includes('text/x-link')) e.preventDefault();
+        };
+        tile.ondrop = (e) => {
+          const from = e.dataTransfer.getData('text/x-link');
+          if (from === '') return;
+          e.preventDefault();
+          moveLink(+from, i);
+        };
+        anchor.onkeydown = (e) => {
+          const to =
+            i +
+            ({
+              ArrowLeft: -1,
+              ArrowRight: 1,
+            }[e.key] || 0);
+          if (to !== i && to >= 0 && to < category.links.length) {
+            e.preventDefault();
+            moveLink(i, to);
+            byId('apps').children[to].querySelector('a').focus();
+          }
+        };
+      }
+      return tile;
+    }),
+    ...(editing && category
+      ? [
+          createElement('button', {
+            className: 'tile',
+            textContent: '＋ Link',
+            onclick: () => editLink(category.links.length),
+          }),
+        ]
+      : []),
+  );
+}
+byId('edit').onclick = () => {
+  editing = !editing;
+  confirmingDelete = false;
+  render();
+};
+byId('addBtn').onclick = () => {
+  if (!state.cats.length)
+    state.cats.push({
+      name: 'Links',
+      links: [],
+    });
+  editing = true;
+  render();
+  editLink(state.cats[activeTab].links.length);
+};
+
+// Search
+const ENGINES = [
+  ['Google', 'https://www.google.com/search?q='],
+  ['ChatGPT', 'https://chatgpt.com/?q='],
+  ['Claude', 'https://claude.ai/new'],
+  ['Gemini', 'https://gemini.google.com/app'],
+  ['DuckDuckGo', 'https://duckduckgo.com/?q='],
+];
+const ENGINE_COLORS = ['blue', 'green', 'peach', 'mauve', '#f38ba8'];
+function engineIcon(i) {
+  const [name, url] = ENGINES[i];
+  if (isExtension) {
+    const img = createElement('img', {
+      className: 'eng',
+      alt: '',
+    });
+    img.onerror = () => {
+      img.onerror = null;
+      img.src =
+        chrome.runtime.getURL('/_favicon/') +
+        '?pageUrl=' +
+        encodeURIComponent(new URL(url).origin + '/') +
+        '&size=32';
+    };
+    img.src = 'icons/' + name.toLowerCase() + '.png';
+    return img;
+  }
+  const b = createElement('span', {
+    className: 'eng',
+    textContent: name[0],
+    ariaHidden: 'true',
+  });
+  b.style.background = ENGINE_COLORS[i].startsWith('#')
+    ? ENGINE_COLORS[i]
+    : 'var(--' + ENGINE_COLORS[i] + ')';
+  return b;
+}
+const menu = byId('menu'),
+  toggleMenu = (open) => {
+    menu.hidden = !open;
+    byId('engine').ariaExpanded = String(open);
+  };
+function renderEngines() {
+  const n = ENGINES[state.engine][0];
+  byId('engine').replaceChildren(engineIcon(state.engine), ' ▾');
+  byId('engine').ariaLabel = 'Search with ' + n;
+  byId('engine').title = n;
+  byId('q').placeholder =
+    (state.engine === 0 || state.engine === 4 ? 'Search ' : 'Ask ') + n;
+  menu.replaceChildren(
+    ...ENGINES.map(([name], i) => {
+      const b = createElement(
+        'button',
+        {
+          type: 'button',
+          role: 'option',
+          title: name,
+          ariaLabel: name,
+          onclick: () => {
+            state.engine = i;
+            save();
+            renderEngines();
+            toggleMenu(false);
+            byId('q').focus();
+          },
+        },
+        engineIcon(i),
+      );
+      b.setAttribute('aria-selected', i === state.engine);
+      return b;
+    }),
+  );
+}
+byId('engine').onclick = () => {
+  toggleMenu(menu.hidden);
+  if (!menu.hidden) menu.children[state.engine].focus();
+};
+menu.onkeydown = (e) => {
+  const i = [...menu.children].indexOf(document.activeElement),
+    step = {
+      ArrowDown: 1,
+      ArrowUp: -1,
+    }[e.key];
+  if (step) {
+    e.preventDefault();
+    menu.children[(i + step + ENGINES.length) % ENGINES.length].focus();
+  }
+  if (e.key === 'Escape') {
+    toggleMenu(false);
+    byId('engine').focus();
+  }
+};
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.dd')) toggleMenu(false);
+});
+byId('q').oninput = () => {
+  byId('go').disabled = !byId('q').value.trim();
+};
+byId('search').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = byId('q').value.trim();
+  if (!text) return;
+  const [name, url] = ENGINES[state.engine],
+    fill = name === 'Claude' || name === 'Gemini';
+  let target = fill ? url : url + encodeURIComponent(text);
+  if (!isExtension) {
+    if (fill) {
+      navigator.clipboard?.writeText(text).catch(() => {});
+      if (name === 'Claude') target += '?q=' + encodeURIComponent(text);
+    }
+    window.open(target, '_blank', 'noopener');
+    return;
+  }
+  if (fill) {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    await chrome.storage.local.set({
+      pending: {
+        host: new URL(url).host,
+        text,
+        at: Date.now(),
+      },
+    });
+  }
+  location.href = target;
+};
+
+// Greeting
+byId('greet').onclick = () => {
+  openDialog(
+    'Your name',
+    [['Name (leave empty to hide)', 'n', state.name || '']],
+    (v) => {
+      state.name = v.n.trim();
+    },
+  );
+  byId('fields').querySelector('input').required = false;
+};
+
+function updateGreeting() {
+  const hour = new Date().getHours();
+  let greeting = 'Burning the midnight oil';
+  if (hour >= 5 && hour < 12) greeting = 'Good morning';
+  else if (hour >= 12 && hour < 17) greeting = 'Good afternoon';
+  else if (hour >= 17 && hour < 22) greeting = 'Good evening';
+  const suffix = state.name
+    ? ', ' + state.name
+    : byId('greet').disabled
+      ? ''
+      : ' (add your name)';
+  byId('greet').textContent = greeting + suffix;
+}
+
+renderEngines();
+render();
+updateGreeting();
+setInterval(updateClocks, 1000);
+setInterval(updateGreeting, 1000);

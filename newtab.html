@@ -1,58 +1,83 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Perch</title><link rel="icon" href="icon32.png"><meta name="claude:search" content="A customizable browser new tab page in Catppuccin Mocha with editable world clocks, link categories and a search box that can also start AI chats.">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><style>
-:root{color-scheme:dark;--crust:#11111b;--base:#1e1e2e;--s0:#313244;--s1:#45475a;--text:#cdd6f4;--sub:#a6adc8;--mauve:#cba6f7;--pink:#f5c2e7;--blue:#89b4fa;--green:#a6e3a1;--peach:#fab387;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-*{box-sizing:border-box;margin:0}body{background:var(--base);color:var(--text);font:14px 'Instrument Sans',system-ui,sans-serif;min-height:100vh;position:relative;overflow-x:hidden}
-.globe{position:absolute;width:min(1000px,90vw);right:-18vw;top:200px;pointer-events:none}
-main{position:relative;max-width:1180px;margin:auto;padding:48px 32px 340px;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:32px 72px}
-header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-weight:600}
-button,input{font:inherit;color:inherit;background:none;border:0}button{cursor:pointer}:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
-.card{background:rgba(49,50,68,.72);backdrop-filter:blur(14px);border:1px solid var(--s1);border-radius:8px}
-.clocks{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.clock{padding:12px}
-.clock div{display:flex;justify-content:space-between;font-weight:600}.clock b{display:block;font-size:30px;margin:8px 0 2px;font-variant-numeric:tabular-nums}.clock small,.ev small{color:var(--sub)}
-.clock svg{width:21px;height:14px;border-radius:2px}
-.search{display:flex;gap:12px;align-items:center;margin:32px 0;padding:0 16px;height:48px;border-radius:8px;background:var(--text);color:var(--crust)}
-.search input{flex:1;min-width:0;outline:0}.search:focus-within{box-shadow:0 0 0 3px var(--mauve)}.search input::placeholder{color:var(--s1)}
-nav{display:flex;gap:22px;margin-bottom:20px}nav button{color:var(--sub);font-weight:500}nav button[aria-pressed=true]{color:var(--text);font-weight:700}
-.apps{display:flex;flex-wrap:wrap;gap:22px 14px}.apps a{width:58px;text-align:center;color:var(--text);text-decoration:none;font-size:12px;font-weight:600;overflow-wrap:anywhere}
-.apps i{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 8px;border-radius:12px;background:var(--c);color:var(--crust);font:700 24px 'Instrument Sans',sans-serif;transition:transform .15s}
-.apps a:hover i,.apps a:focus-visible i{transform:translateY(-4px)}.apps a:hover span{border-bottom:2px solid var(--peach)}
-aside{display:flex;flex-direction:column;gap:16px}aside section{padding:14px 12px}h2{font-size:15px;margin-bottom:14px}
-.todo{display:flex;gap:10px;padding:8px 0;cursor:pointer}.todo+.todo{border-top:1px solid var(--s1)}
-.todo input{appearance:none;width:16px;height:16px;border:1.5px solid var(--sub);border-radius:50%;flex:none}.todo input:checked{background:var(--green);border-color:var(--green)}
-.todo input:checked+div p{text-decoration:line-through;color:var(--sub)}
-.tag{display:inline-block;margin:6px 4px 0 0;padding:2px 7px;background:var(--s1);border-radius:4px;font-size:11px}
-.ev{border-left:2px solid var(--blue);padding-left:8px;margin-top:8px}.ev small{display:block;font-size:11px}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:24px 16px 240px}.clocks{grid-template-columns:repeat(2,1fr)}}
-header div{display:flex;gap:20px}
-.clocks:empty{display:none}.clock{position:relative;text-align:left}
-.apps .it,.clocks .it{position:relative}.del{position:absolute;top:-8px;right:-6px;width:20px;height:20px;border-radius:50%;background:#f38ba8;color:var(--crust);line-height:1;z-index:2}
-.tile{border:1px dashed var(--sub);border-radius:8px;min-height:54px;min-width:54px;color:var(--sub)}
-.apps i img{width:30px;height:30px}
-nav{flex-wrap:wrap;align-items:center}#cat{display:flex;gap:8px;flex-wrap:wrap;margin:-6px 0 18px}#cat[hidden]{display:none}
-#cat button,dialog button,dialog input,dialog select{padding:7px 11px;border:1px solid var(--s1);border-radius:6px;background:var(--s0)}
-.search{padding:0 6px 0 16px;gap:8px}
-.dd{position:relative}#engine{padding:7px 10px;border-radius:6px;background:var(--crust);color:var(--text);white-space:nowrap}
-#menu{position:absolute;right:0;top:42px;min-width:190px;padding:5px;background:var(--crust);border:1px solid var(--s1);border-radius:10px;z-index:5;box-shadow:0 12px 30px #0008}
-#menu button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:6px;color:var(--text)}#menu button:hover,#menu button:focus{background:var(--s0)}#menu [aria-selected=true]{color:var(--mauve);font-weight:700}
-#go{width:36px;height:36px;border-radius:6px;background:var(--mauve);color:var(--crust);font-size:18px}#go:disabled{background:#9399b2;opacity:.45;cursor:default}
-aside p{color:var(--sub)}
-.apps a{display:block;text-align:center}.clock div{justify-content:space-between;align-items:center;gap:8px}.flag{width:21px;height:16px;border-radius:2px;flex:none}
-#menu{min-width:0}#menu button{justify-content:center;width:44px}#engine .eng,#menu .eng{width:20px;height:20px}
-#greet{cursor:default;padding:0}#greet:enabled{cursor:pointer;text-decoration:underline dashed;text-underline-offset:4px}
-.globe{position:fixed}main{padding-bottom:48px}@media(max-width:860px){main{padding-bottom:24px}}
-.search{background:var(--s0);color:var(--text);border:1px solid var(--s1)}.search input::placeholder{color:var(--sub);opacity:1}.search:focus-within{box-shadow:none;border-color:var(--mauve)}
-#engine,#menu button{display:flex;align-items:center;gap:9px}#engine{background:var(--base);border:1px solid var(--s1)}#menu{background:var(--crust)}
-.eng{display:grid;place-items:center;width:18px;height:18px;flex:none;border-radius:5px;color:var(--crust);font:700 11px/1 system-ui,sans-serif}img.eng{border-radius:4px}
-#go:disabled{background:var(--s1);color:#7f849c;opacity:1}
-dialog{margin:auto;background:var(--base);color:var(--text);border:1px solid var(--s1);border-radius:12px;padding:20px;width:min(340px,92vw)}dialog::backdrop{background:#11111bb0}
-dialog label{display:grid;gap:5px;margin-bottom:12px}dialog input,dialog select{width:100%}
-</style></head><body><img class="globe" alt="" src="globe.webp">
-<main><header><button id="greet" disabled>Welcome back</button><div><button id="addBtn">＋ Add links</button><button id="edit">Edit page</button></div></header>
-<div><div class="clocks" id="clocks"></div>
-<form class="search" id="search"><span aria-hidden="true">⌕</span><input id="q" autocomplete="off" aria-label="Search or ask">
-<div class="dd"><button type="button" id="engine" aria-haspopup="listbox" aria-expanded="false"></button><div id="menu" role="listbox" hidden></div></div>
-<button id="go" aria-label="Go" disabled>→</button></form>
-<nav id="tabs"></nav><div id="cat" hidden></div><div class="apps" id="apps"></div></div>
-<aside><section class="card"><h2>To-do list</h2><p>Coming soon</p></section><section class="card"><h2>Upcoming events</h2><p>Coming soon</p></section></aside></main>
-<dialog id="dlg"><form id="f"><h2 id="dt"></h2><div id="fields"></div><button>Save</button> <button type="button" id="cancel">Cancel</button></form></dialog><script src="flags.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>New Tab | Perch</title>
+    <link rel="icon" href="icon32.png" />
+    <meta
+      name="claude:search"
+      content="A customizable browser new tab page in Catppuccin Mocha with editable world clocks, link categories and a search box that can also start AI chats."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <img id="behind" class="cover" alt="" hidden />
+    <img id="backdrop" alt="" hidden />
+    <main>
+      <header>
+        <button id="greet" disabled>Welcome back</button>
+        <div><button id="addBtn">＋ Add links</button><button id="background" hidden>Background</button>
+          <button id="edit">Edit page</button></div>
+      </header>
+      <div>
+        <div class="clocks" id="clocks"></div>
+        <form class="search" id="search">
+          <span aria-hidden="true">⌕</span
+          ><input id="q" autocomplete="off" aria-label="Search or ask" />
+          <div class="dd">
+            <button
+              type="button"
+              id="engine"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+            ></button>
+            <div id="menu" role="listbox" hidden></div>
+          </div>
+          <button id="go" aria-label="Go" disabled>→</button>
+        </form>
+        <nav id="tabs"></nav>
+        <div id="cat" hidden></div>
+        <div class="apps" id="apps"></div>
+      </div>
+      <aside>
+        <section class="card" hidden>
+          <h2>To-do list</h2>
+          <p>Coming soon</p>
+        </section>
+        <section class="card">
+          <h2>Reading list</h2>
+          <div id="reading-filters" hidden>
+            <button aria-pressed="true">Unread</button>
+            <button aria-pressed="false">Read</button>
+          </div>
+          <ul id="reading-items"></ul>
+          <p id="reading-status" role="status">Loading…</p>
+          <button id="reading-retry" hidden>Retry</button>
+        </section>
+      </aside>
+    </main>
+    <dialog id="picker">
+      <h2>Background</h2>
+      <div id="thumbs"></div>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog id="dlg">
+      <form id="f">
+        <h2 id="dt"></h2>
+        <div id="fields"></div>
+        <button>Save</button> <button type="button" id="cancel">Cancel</button>
+      </form>
+    </dialog>
+    <script src="flags.js"></script>
+    <script src="clock-zones.js"></script>
+    <script src="clock-picker.js"></script>
+    <script src="app.js"></script>
+    <script src="background.js"></script>
+    <script src="reading-list.js"></script>
+  </body>
+</html>
